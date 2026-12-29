@@ -1,5 +1,4 @@
-import { fetchAllLighthouses} 
-from "../lib/data";
+import { fetchAllLighthouses } from "../lib/fetchLighthouses";
 import Map from '@/app/ui/home/map';
 import RangeGraph from "../ui/home/rangeChart";
 import AboveWaterGraph from "../ui/home/aboveWaterChart";

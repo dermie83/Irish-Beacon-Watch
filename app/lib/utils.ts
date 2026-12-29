@@ -89,3 +89,92 @@ export const generatePagination = (currentPage: number, totalPages: number) => {
     totalPages,
   ];
 }
+
+
+// lib/parseCoordinates.ts
+export interface ParsedCoords {
+  latitude: number;
+  longitude: number;
+}
+
+function normalizeCoordText(raw: string): string {
+  return raw
+    .replace(/\u00a0/g, " ")
+    .replace(/[º˚]/g, "°")
+    .replace(/[′’ʼ]/g, "'")
+    .replace(/[″”ˮ]/g, '"')
+    .replace(/;/g, ",")
+    .trim();
+}
+
+function dmsToDecimal(
+  deg: number,
+  min: number,
+  sec: number,
+  hemi: string
+): number | null {
+  if (!Number.isFinite(deg) || !Number.isFinite(min) || !Number.isFinite(sec)) {
+    return null;
+  }
+  if (min < 0 || min >= 60 || sec < 0 || sec >= 60) return null;
+
+  const sign = hemi === "S" || hemi === "W" ? -1 : 1;
+  return sign * (Math.abs(deg) + min / 60 + sec / 3600);
+}
+
+function parseSingleDirectionalCoord(part: string): { axis: "lat" | "lon"; value: number } | null {
+  const match = part.match(
+    /^\s*([NSEW])?\s*(-?\d+(?:\.\d+)?)\s*(?:°|\s+)?\s*(?:(\d+(?:\.\d+)?)\s*(?:'|\s*))?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|s)?)?\s*([NSEW])?\s*$/i
+  );
+  if (!match) return null;
+
+  const hemi = (match[1] ?? match[5] ?? "").toUpperCase();
+  if (!hemi) return null;
+
+  const axis: "lat" | "lon" = hemi === "N" || hemi === "S" ? "lat" : "lon";
+  const deg = Number(match[2]);
+  const min = match[3] ? Number(match[3]) : 0;
+  const sec = match[4] ? Number(match[4]) : 0;
+
+  const value = dmsToDecimal(deg, min, sec, hemi);
+  if (value === null) return null;
+  if (axis === "lat" && Math.abs(value) > 90) return null;
+  if (axis === "lon" && Math.abs(value) > 180) return null;
+
+  return { axis, value };
+}
+
+export function parseCoordinatesFromCell(cell?: string | null): ParsedCoords | null {
+  if (!cell) return null;
+  const text = normalizeCoordText(cell);
+
+  const decimalMatch = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (decimalMatch) {
+    const latitude = Number(decimalMatch[1]);
+    const longitude = Number(decimalMatch[2]);
+    if (
+      Number.isFinite(latitude) &&
+      Number.isFinite(longitude) &&
+      Math.abs(latitude) <= 90 &&
+      Math.abs(longitude) <= 180
+    ) {
+      return { latitude, longitude };
+    }
+  }
+
+  const parts = text.includes(",")
+    ? text.split(",").map((p) => p.trim()).filter(Boolean)
+    : text.match(/(?:[NSEW]\s*)?\d+(?:\.\d+)?(?:°[^NSEW]*?)?[NSEW]/gi) ?? [];
+
+  let latitude: number | null = null;
+  let longitude: number | null = null;
+
+  for (const part of parts) {
+    const parsed = parseSingleDirectionalCoord(part);
+    if (!parsed) continue;
+    if (parsed.axis === "lat" && latitude === null) latitude = parsed.value;
+    if (parsed.axis === "lon" && longitude === null) longitude = parsed.value;
+  }
+
+  return latitude !== null && longitude !== null ? { latitude, longitude } : null;
+}

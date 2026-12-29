@@ -1,27 +1,36 @@
-// components/LighthouseArticles.tsx
-import { getMatchingLighthouseTableRows } from "@/app/lib/irishLighthouseTable";
+/// components/LighthouseArticles.tsx
+import { getMatchingLighthouseTableRows } from "@/app/lib/fetchLighthouseList";
 
-interface Article {
+interface WikiList {
   title: string;
   link: string;
   snippet: string;
   image?: string;
 }
 
-interface LighthouseArticlesProps {
+interface LighthouseWikiListProps {
   lighthouseName: string;
+  country?: string;
+  listPage?: string;
 }
 
-export default async function LighthouseArticles1({
+const USER_AGENT = "LighthousesApp/1.0 (https://github.com/OWNER/REPO)";
+
+export default async function LighthouseWikiList({
   lighthouseName,
-}: LighthouseArticlesProps) {
+  country,
+  listPage = "List_of_lighthouses_in_Ireland",
+}: LighthouseWikiListProps) {
   const trimmedName = lighthouseName.trim();
   if (!trimmedName) {
     return <p className="p-4">No lighthouse name provided.</p>;
   }
 
   const baseName = trimmedName.replace(/\s+lighthouse$/i, "").trim();
-  const strictQuery = `intitle:"${baseName}" intitle:lighthouse Ireland`;
+  const normalizedCountry = country?.trim() || "";
+  const strictQuery = normalizedCountry
+    ? `intitle:"${baseName}" intitle:lighthouse ${normalizedCountry}`
+    : `intitle:"${baseName}" intitle:lighthouse`;
 
   try {
     const searchUrl = new URL("https://en.wikipedia.org/w/api.php");
@@ -43,46 +52,58 @@ export default async function LighthouseArticles1({
       fetch(searchUrl.toString(), {
         cache: "no-store",
         headers: {
-          "User-Agent": "IrishLighthousesApp/1.0 (https://github.com/OWNER/REPO)",
+          "User-Agent": USER_AGENT,
         },
       }),
-      getMatchingLighthouseTableRows(baseName),
+      getMatchingLighthouseTableRows(baseName, listPage),
     ]);
 
-    let articles: Article[] = [];
+    let lighthouseList: WikiList[] = [];
     if (searchRes.status === 429) {
       console.error("Wikipedia API rate limit exceeded");
     } else if (searchRes.ok) {
       const data = await searchRes.json();
       const pages = Object.values(data.query?.pages ?? {}) as any[];
-      articles = pages
+      lighthouseList = pages
         .map((page) => ({
           title: page.title ?? "",
           link: page.fullurl ?? "",
           snippet: page.extract ?? "",
           image: page.thumbnail?.source,
         }))
-        .filter((article) => {
-          const text = `${article.title} ${article.snippet}`.toLowerCase();
-          return (
-            text.includes("lighthouse") &&
-            (text.includes("ireland") || text.includes("irish"))
-          );
+        .filter((item) => {
+          const text = `${item.title} ${item.snippet}`.toLowerCase();
+          const hasLighthouseSignal =
+            text.includes("lighthouse") ||
+            text.includes("beacon") ||
+            text.includes("light station");
+          if (!hasLighthouseSignal) return false;
+
+          if (!normalizedCountry) return true;
+          const lowerCountry = normalizedCountry.toLowerCase();
+          if (lowerCountry === "ireland") {
+            return text.includes("ireland") || text.includes("irish");
+          }
+          return text.includes(lowerCountry);
         })
         .slice(0, 2);
     }
 
-    if (!articles.length && !tableRows.length) {
+    if (!lighthouseList.length && !tableRows.length) {
+      const scopeLabel = normalizedCountry ? `${normalizedCountry} ` : "";
       return (
         <p className="p-4">
-          No Irish lighthouse articles or table entries found for {trimmedName}.
+          No {scopeLabel}lighthouse articles or table entries found for{" "}
+          {trimmedName}.
         </p>
       );
     }
 
+    const listTitle = listPage.replace(/_/g, " ");
+
     return (
       <div className="space-y-4">
-        {articles.map((article) => (
+        {lighthouseList.map((article) => (
           <div
             key={article.link}
             className="border p-3 rounded-lg shadow-sm flex gap-4"
@@ -113,7 +134,7 @@ export default async function LighthouseArticles1({
         {tableRows.length > 0 && (
           <div className="border p-3 rounded-lg shadow-sm space-y-2">
             <p className="text-sm font-medium text-gray-800">
-              From List of lighthouses in Ireland
+              From {listTitle}
             </p>
             {tableRows.map((row, idx) => (
               <div key={`${row.link}-${idx}`} className="text-sm text-gray-700">
@@ -139,7 +160,7 @@ export default async function LighthouseArticles1({
   } catch (err: any) {
     return (
       <p className="p-4 text-red-500">
-        Error fetching articles: {err?.message ?? "Unknown error"}
+        Error fetching lighthouse details: {err?.message ?? "Unknown error"}
       </p>
     );
   }

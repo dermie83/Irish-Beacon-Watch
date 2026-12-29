@@ -1,4 +1,5 @@
-import { fetchLighthouses, fetchLighthousePages, fetchWeatherForecast, fetchMarineForecast } from "@/app/lib/data";
+import { fetchLighthouses, fetchLighthousePages } from "@/app/lib/fetchLighthouses";
+import { fetchWeatherForecast, fetchMarineForecast } from "@/app/lib/fetchWeatherAPI";
 import { formatDateToLocal } from "@/app/lib/utils";
 import ErrorMessage from "@/app/ui/error";
 import Footer from "@/app/ui/footer";
@@ -11,7 +12,7 @@ import Map from "@/app/ui/map";
 import MarineWeatherLineGraph from "@/app/ui/lighthouse/marine";
 import Pagination from "@/app/ui/pagination";
 import Search from "@/app/ui/search";
-import LighthouseArticles1 from "@/app/ui/lighthouse/forecast/lighthouseArticlesWiki";
+import LighthouseWikiList from "@/app/ui/lighthouse/forecast/lighthouseWikiList";
 
 export default async function getServerSideProps(props: {
   searchParams?: Promise<{
@@ -138,10 +139,10 @@ export default async function getServerSideProps(props: {
                 <span className="text-teal-600 font-bold">{lighthouse.name}</span>{" "}
                 Lighthouse
                 <span className="block mt-1 text-sm sm:text-base font-normal text-gray-500">
-                  — The results may include unrelated articles
+                  — The results may include unrelated lighthouse details
                 </span>
               </h1>
-              <LighthouseArticles1 lighthouseName= {lighthouse.name}/>
+              <LighthouseWikiList lighthouseName= {lighthouse.name}/>
             </div>
           </div>
         </>

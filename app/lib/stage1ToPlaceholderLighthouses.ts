@@ -1,0 +1,186 @@
+import { fileURLToPath } from "node:url";
+import {
+  extractLinkedLighthouseTitles,
+  type ListEntry,
+} from "./fetchLighthouseList";
+
+export interface PlaceholderLighthouse {
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  abovewater: number | null;
+  towerheight: number | null;
+  range_w: number | null;
+  range_r: number | null;
+  coast: string | null;
+  constructed: string | null;
+  currentdate: string;
+  image_url: string | null;
+  country: string;
+}
+
+function findHeaderIndex(headers: string[], patterns: RegExp[]): number {
+  const normalized = headers.map((h) =>
+    h.toLowerCase().replace(/\s+/g, " ").trim()
+  );
+  for (const pattern of patterns) {
+    const idx = normalized.findIndex((h) => pattern.test(h));
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+function parseLeadingNumber(value?: string): number | null {
+  if (!value) return null;
+  const match = value.match(/-?\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parseDecimalCoords(
+  cell?: string
+): { latitude: number; longitude: number } | null {
+  if (!cell) return null;
+  const match = cell.match(/(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
+    return null;
+  }
+  return { latitude, longitude };
+}
+
+function parseConstructedDate(value?: string): string | null {
+  if (!value) return null;
+  const yearMatch = value.match(/\b(1[6-9]\d\d|20\d\d)\b/);
+  return yearMatch ? `${yearMatch[1]}-01-01` : null;
+}
+
+function parseRanges(rangeCell?: string): {
+  range_w: number | null;
+  range_r: number | null;
+} {
+  if (!rangeCell) return { range_w: null, range_r: null };
+
+  const whiteMatch = rangeCell.match(
+    /(?:w(?:hite)?|nominal)?\s*(\d+(?:\.\d+)?)\s*nmi/i
+  );
+  const redMatch = rangeCell.match(/r(?:ed)?\s*[:=]?\s*(\d+(?:\.\d+)?)\s*nmi/i);
+  const fallback = parseLeadingNumber(rangeCell);
+
+  return {
+    range_w: whiteMatch ? Number(whiteMatch[1]) : fallback,
+    range_r: redMatch ? Number(redMatch[1]) : null,
+  };
+}
+
+function slugifyImageName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\s+lighthouse$/i, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function inferCountryFromListPage(listPage: string): string {
+  const match = listPage.match(/^List_of_lighthouses_in_(.+)$/);
+  return match ? match[1].replace(/_/g, " ") : "Unknown";
+}
+
+export function mapEntryToPlaceholderLighthouse(
+  entry: ListEntry,
+  options: {
+    country: string;
+    currentdate: string;
+    imagePathPrefix?: string | null;
+  }
+): PlaceholderLighthouse {
+  const { headers, cells } = entry;
+
+  const coordIdx = findHeaderIndex(headers, [/coordinates/, /location/]);
+  const focalIdx = findHeaderIndex(headers, [/focal height/, /above water/]);
+  const towerIdx = findHeaderIndex(headers, [/tower height/]);
+  const rangeIdx = findHeaderIndex(headers, [/^range$/]);
+  const builtIdx = findHeaderIndex(headers, [/year built/, /^built$/, /constructed/]);
+
+  const coords =
+    coordIdx >= 0 ? parseDecimalCoords(cells[coordIdx]) : null;
+  const { range_w, range_r } = parseRanges(
+    rangeIdx >= 0 ? cells[rangeIdx] : undefined
+  );
+
+  const prefix =
+    options.imagePathPrefix === undefined
+      ? "/lighthouses"
+      : options.imagePathPrefix;
+  const slug = slugifyImageName(entry.rowName);
+  const image_url = prefix && slug ? `${prefix}/${slug}.jpg` : null;
+
+  return {
+    name: entry.rowName,
+    latitude: coords?.latitude ?? null,
+    longitude: coords?.longitude ?? null,
+    abovewater: focalIdx >= 0 ? parseLeadingNumber(cells[focalIdx]) : null,
+    towerheight: towerIdx >= 0 ? parseLeadingNumber(cells[towerIdx]) : null,
+    range_w,
+    range_r,
+    coast: entry.waterBody,
+    constructed: builtIdx >= 0 ? parseConstructedDate(cells[builtIdx]) : null,
+    currentdate: options.currentdate,
+    image_url,
+    country: options.country,
+  };
+}
+
+export async function fetchPlaceholderLighthousesFromWiki(options: {
+  listPage: string;
+  country?: string;
+  currentdate?: string;
+  imagePathPrefix?: string | null;
+}): Promise<PlaceholderLighthouse[]> {
+  const country = options.country ?? inferCountryFromListPage(options.listPage);
+  const currentdate = options.currentdate ?? new Date().toISOString();
+
+  const entries = await extractLinkedLighthouseTitles(options.listPage);
+  return entries.map((entry) =>
+    mapEntryToPlaceholderLighthouse(entry, {
+      country,
+      currentdate,
+      imagePathPrefix: options.imagePathPrefix,
+    })
+  );
+}
+
+const isDirectRun =
+  typeof process !== "undefined" &&
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === process.argv[1];
+
+if (isDirectRun) {
+  const listPage = process.argv[2];
+  if (!listPage) {
+    console.error(
+      "Usage: pnpm dlx tsx <file> <List_of_lighthouses_in_Country> [Country]"
+    );
+    process.exit(1);
+  }
+  const country = process.argv[3];
+
+  fetchPlaceholderLighthousesFromWiki({ listPage, country })
+    .then((rows) => {
+      console.log(`Fetched ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"}`);
+      console.log(JSON.stringify(rows.slice(0, 5), null, 2));
+    })
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+}

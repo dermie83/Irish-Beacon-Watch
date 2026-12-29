@@ -1,4 +1,5 @@
-import { fetchLighthouses, fetchLighthousePages, fetchHistoricalWeather} from "@/app/lib/data";
+import { fetchLighthouses, fetchLighthousePages} from "@/app/lib/fetchLighthouses";
+import { fetchHistoricalWeather} from "@/app/lib/fetchWeatherAPI";
 import LineGraph from "@/app/ui/historical";
 import Pagination from "@/app/ui/pagination";
 import Search from "@/app/ui/search";
