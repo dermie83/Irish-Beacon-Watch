@@ -1,5 +1,6 @@
 // lib/fetchLighthouseList.ts
 import * as cheerio from "cheerio";
+import type { Element } from "domhandler";
 
 const WIKI_API = "https://en.wikipedia.org/w/api.php";
 const USER_AGENT = "LighthousesApp/1.0 (https://github.com/OWNER/REPO)";
@@ -49,7 +50,7 @@ function parseWikiTitleFromHref(href?: string): string | null {
 
 function detectTableColumns(
   $: cheerio.CheerioAPI,
-  table: cheerio.Element
+  table: Element
 ): TableColumnMap {
   const headerRow = $(table)
     .find("tr")
