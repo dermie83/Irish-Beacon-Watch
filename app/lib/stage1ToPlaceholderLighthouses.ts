@@ -1,8 +1,10 @@
 import { fileURLToPath } from "node:url";
+import { writeFileSync } from "node:fs";
 import {
   extractLinkedLighthouseTitles,
   type ListEntry,
 } from "./fetchLighthouseList";
+import { parseCoordinatesFromCell } from "./utils";
 
 export interface PlaceholderLighthouse {
   name: string;
@@ -13,6 +15,7 @@ export interface PlaceholderLighthouse {
   range_w: number | null;
   range_r: number | null;
   coast: string | null;
+  county: string | null;
   constructed: string | null;
   currentdate: string;
   image_url: string | null;
@@ -38,24 +41,10 @@ function parseLeadingNumber(value?: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-function parseDecimalCoords(
-  cell?: string
-): { latitude: number; longitude: number } | null {
-  if (!cell) return null;
-  const match = cell.match(/(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)/);
-  if (!match) return null;
-
-  const latitude = Number(match[1]);
-  const longitude = Number(match[2]);
-  if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    Math.abs(latitude) > 90 ||
-    Math.abs(longitude) > 180
-  ) {
-    return null;
-  }
-  return { latitude, longitude };
+function parseTextCell(value?: string): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(/\s+/g, " ").trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 function parseConstructedDate(value?: string): string | null {
@@ -109,10 +98,20 @@ export function mapEntryToPlaceholderLighthouse(
   const focalIdx = findHeaderIndex(headers, [/focal height/, /above water/]);
   const towerIdx = findHeaderIndex(headers, [/tower height/]);
   const rangeIdx = findHeaderIndex(headers, [/^range$/]);
-  const builtIdx = findHeaderIndex(headers, [/year built/, /^built$/, /constructed/]);
+  const countyIdx = findHeaderIndex(headers, [
+    /\bstate\b/,
+    /\bcounty\b/,
+    /\bprovince\b/,
+    /\bregion\b/,
+  ]);
+  const builtIdx = findHeaderIndex(headers, [
+    /year built/,
+    /^built$/,
+    /constructed/,
+  ]);
 
   const coords =
-    coordIdx >= 0 ? parseDecimalCoords(cells[coordIdx]) : null;
+    coordIdx >= 0 ? parseCoordinatesFromCell(cells[coordIdx]) : null;
   const { range_w, range_r } = parseRanges(
     rangeIdx >= 0 ? cells[rangeIdx] : undefined
   );
@@ -133,6 +132,7 @@ export function mapEntryToPlaceholderLighthouse(
     range_w,
     range_r,
     coast: entry.waterBody,
+    county: countyIdx >= 0 ? parseTextCell(cells[countyIdx]) : null,
     constructed: builtIdx >= 0 ? parseConstructedDate(cells[builtIdx]) : null,
     currentdate: options.currentdate,
     image_url,
@@ -176,7 +176,13 @@ if (isDirectRun) {
 
   fetchPlaceholderLighthousesFromWiki({ listPage, country })
     .then((rows) => {
-      console.log(`Fetched ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"}`);
+      writeFileSync("lighthouses.json", JSON.stringify(rows, null, 2), "utf8");
+      console.log(
+        `Saved ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"} to lighthouses.json`
+      );
+      console.log(
+        `Fetched ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"}`
+      );
       console.log(JSON.stringify(rows.slice(0, 5), null, 2));
     })
     .catch((err) => {
