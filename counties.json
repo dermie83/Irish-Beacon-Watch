@@ -1,0 +1,110 @@
+[
+  {
+    "name": "Antrim",
+    "country": "Ireland",
+    "latitude": 55.301,
+    "longitude": -6.281
+  },
+  {
+    "name": "Clare",
+    "country": "Ireland",
+    "latitude": 52.606,
+    "longitude": -9.518
+  },
+  {
+    "name": "Cork",
+    "country": "Ireland",
+    "latitude": 51.477,
+    "longitude": -9.705
+  },
+  {
+    "name": "Donegal",
+    "country": "Ireland",
+    "latitude": 54.615,
+    "longitude": -8.441
+  },
+  {
+    "name": "Down",
+    "country": "Ireland",
+    "latitude": 54.699,
+    "longitude": -5.514
+  },
+  {
+    "name": "Dublin",
+    "country": "Ireland",
+    "latitude": 53.597,
+    "longitude": -6.005
+  },
+  {
+    "name": "Fingal",
+    "country": "Ireland",
+    "latitude": 53.6129,
+    "longitude": -6.1787
+  },
+  {
+    "name": "Galway",
+    "country": "Ireland",
+    "latitude": 53.047,
+    "longitude": -9.527
+  },
+  {
+    "name": "Kerry",
+    "country": "Ireland",
+    "latitude": 51.768,
+    "longitude": -10.542
+  },
+  {
+    "name": "Limerick",
+    "country": "Ireland",
+    "latitude": 52.6558,
+    "longitude": -8.6615
+  },
+  {
+    "name": "Londonderry",
+    "country": "Ireland",
+    "latitude": 55.038,
+    "longitude": -7.2736
+  },
+  {
+    "name": "Louth",
+    "country": "Ireland",
+    "latitude": 53.976,
+    "longitude": -6.295
+  },
+  {
+    "name": "Mayo",
+    "country": "Ireland",
+    "latitude": 53.827,
+    "longitude": -9.671
+  },
+  {
+    "name": "Meath",
+    "country": "Ireland",
+    "latitude": 53.7192,
+    "longitude": -6.2476
+  },
+  {
+    "name": "Sligo",
+    "country": "Ireland",
+    "latitude": 54.302,
+    "longitude": -8.571
+  },
+  {
+    "name": "Waterford",
+    "country": "Ireland",
+    "latitude": 52.149,
+    "longitude": -6.99
+  },
+  {
+    "name": "Wexford",
+    "country": "Ireland",
+    "latitude": 52.203,
+    "longitude": -6.207
+  },
+  {
+    "name": "Wicklow",
+    "country": "Ireland",
+    "latitude": 52.966,
+    "longitude": -5.998
+  }
+]

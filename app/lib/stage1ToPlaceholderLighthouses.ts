@@ -22,6 +22,13 @@ export interface PlaceholderLighthouse {
   country: string;
 }
 
+export interface County {
+  name: string;
+  country: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 function findHeaderIndex(headers: string[], patterns: RegExp[]): number {
   const normalized = headers.map((h) =>
     h.toLowerCase().replace(/\s+/g, " ").trim()
@@ -82,6 +89,54 @@ function slugifyImageName(name: string): string {
 function inferCountryFromListPage(listPage: string): string {
   const match = listPage.match(/^List_of_lighthouses_in_(.+)$/);
   return match ? match[1].replace(/_/g, " ") : "Unknown";
+}
+
+function hasValidCoords(
+  lat: number | null | undefined,
+  lon: number | null | undefined
+): lat is number {
+  return (
+    typeof lat === "number" &&
+    typeof lon === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
+}
+
+export function extractDistinctCounties(
+  lighthouses: PlaceholderLighthouse[]
+): County[] {
+  const byCounty = new Map<string, County>();
+
+  for (const lh of lighthouses) {
+    const rawCounty = lh.county?.trim();
+    if (!rawCounty) continue;
+
+    const key = rawCounty.toLowerCase();
+    const valid = hasValidCoords(lh.latitude, lh.longitude);
+    const existing = byCounty.get(key);
+
+    if (!existing) {
+      byCounty.set(key, {
+        name: rawCounty,
+        country: lh.country,
+        latitude: valid ? lh.latitude : null,
+        longitude: valid ? lh.longitude : null,
+      });
+      continue;
+    }
+
+    if (!hasValidCoords(existing.latitude, existing.longitude) && valid) {
+      existing.latitude = lh.latitude;
+      existing.longitude = lh.longitude;
+    }
+  }
+
+  return Array.from(byCounty.values()).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
 }
 
 export function mapEntryToPlaceholderLighthouse(
@@ -176,12 +231,14 @@ if (isDirectRun) {
 
   fetchPlaceholderLighthousesFromWiki({ listPage, country })
     .then((rows) => {
+      const counties = extractDistinctCounties(rows);
+      const label = rows[0]?.country ?? country ?? "Unknown";
+
       writeFileSync("lighthouses.json", JSON.stringify(rows, null, 2), "utf8");
+      writeFileSync("counties.json", JSON.stringify(counties, null, 2), "utf8");
+
       console.log(
-        `Saved ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"} to lighthouses.json`
-      );
-      console.log(
-        `Fetched ${rows.length} rows for ${rows[0]?.country ?? country ?? "Unknown"}`
+        `Saved ${rows.length} rows and ${counties.length} counties for ${label} to lighthouses.json and counties.json`
       );
       console.log(JSON.stringify(rows.slice(0, 5), null, 2));
     })
